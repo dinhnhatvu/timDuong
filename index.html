@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dijkstra / Bellman-Ford</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <header class="app-header">
+    <div class="container header-inner">
+      <div>
+        <h1>Lý Thuyết Đồ Thị — Ma Trận Kề &amp; Chấm Thuật Toán</h1>
+        <p class="subtitle">Nhập ma trận kề, tùy chọn vẽ đồ thị trực quan, luyện tập &amp; chấm điểm tự động Dijkstra và
+          Bellman-Ford</p>
+      </div>
+      <div class="preset-group">
+        <span class="preset-label">Dữ liệu mẫu:</span>
+        <button type="button" class="btn btn-outline btn-sm" id="btnPreset1">Mẫu 1 (v1..v7)</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btnPreset2">Mẫu 2 (Dijkstra u0..w)</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btnPreset3">Mẫu 3 (Bellman 1..6)</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-layout">
+    <!-- PHẦN 1: NHẬP MA TRẬN KỀ -->
+    <section class="card" id="matrixSection">
+      <div class="card-header">
+        <h2>1. Nhập Ma Trận Kề</h2>
+        <div class="toolbar">
+          <label class="control-inline">
+            <span>Số đỉnh (n):</span>
+            <input type="number" id="vertexCount" min="2" max="15" value="7" />
+          </label>
+          <button type="button" class="btn btn-primary btn-sm" id="btnResizeMatrix">Tạo bảng</button>
+          <label class="checkbox-inline" title="Nếu bật, ma trận sẽ đối xứng qua đường chéo chính">
+            <input type="checkbox" id="chkUndirected" />
+            <span>Đồ thị vô hướng</span>
+          </label>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnResetMatrix"
+            title="Đặt đường chéo bằng 0 và các ô khác bằng ∞">Đặt lại ∞</button>
+        </div>
+      </div>
+
+      <div class="helper-bar">
+        <span>Quy ước nhập: nhập số nguyên/thập phân (hỗ trợ số âm), nhập <code>∞</code> hoặc <code>inf</code> hoặc
+          <code>-</code> hoặc để trống cho không có cạnh. Sửa tên đỉnh trực tiếp ở hàng đầu tiên.</span>
+        <div class="quick-insert">
+          <span>Chèn nhanh vào ô đang chọn:</span>
+          <button type="button" class="btn-chip" data-insert="∞">∞</button>
+          <button type="button" class="btn-chip" data-insert="0">0</button>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="matrix-table" id="matrixTable"></table>
+      </div>
+
+      <details class="bulk-import">
+        <summary>Nhập nhanh ma trận từ văn bản (dán bảng số cách nhau bởi dấu cách / tab)</summary>
+        <div class="bulk-body">
+          <textarea id="bulkMatrixText" rows="5"
+            placeholder="Ví dụ (mỗi dòng là 1 hàng của ma trận, dùng inf hoặc - cho vô cùng):&#10;0 7 20 28 inf inf inf&#10;inf 0 11 inf 40 inf inf"></textarea>
+          <div class="bulk-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="btnApplyBulk">Áp dụng vào bảng ma trận</button>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- PHẦN 2: TÙY CHỌN VẼ ĐỒ THỊ -->
+    <section class="card" id="graphSection">
+      <div class="card-header">
+        <div class="title-with-toggle">
+          <h2>2. Vẽ Hình Đồ Thị (Tùy chọn)</h2>
+          <label class="switch-label">
+            <input type="checkbox" id="toggleDrawGraph" checked />
+            <span class="switch-slider"></span>
+            <span class="switch-text" id="toggleDrawLabel">Đang bật vẽ hình</span>
+          </label>
+        </div>
+        <div class="toolbar" id="graphToolbar">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnAutoLayout">Sắp xếp vòng tròn</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnFitGraph">Căn vừa khung</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnExportPng">Tải ảnh PNG</button>
+        </div>
+      </div>
+
+      <div id="graphContainer" class="graph-container">
+        <div class="graph-hint">
+          Mẹo: Bạn có thể <strong>kéo thả từng đỉnh</strong> bằng chuột để chỉnh vị trí cho đẹp. Chọn một đỉnh đích bên
+          dưới để tô sáng đường đi ngắn nhất sau khi giải/chấm.
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="graphCanvas"></canvas>
+        </div>
+        <div class="path-highlight-bar">
+          <label class="control-inline">
+            <span>Tô sáng đường đi ngắn nhất đến đỉnh:</span>
+            <select id="highlightTargetSelect">
+              <option value="">-- Không tô sáng --</option>
+            </select>
+          </label>
+          <span id="highlightPathInfo" class="path-info-text"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- PHẦN 3: CHẤM & GIẢI THUẬT TOÁN -->
+    <section class="card" id="algoSection">
+      <div class="card-header">
+        <h2>3. Chấm Bài &amp; Giải Thuật Toán</h2>
+        <div class="toolbar">
+          <label class="control-inline">
+            <span>Đỉnh xuất phát:</span>
+            <select id="startVertexSelect"></select>
+          </label>
+        </div>
+      </div>
+
+      <!-- Tabs chuyển đổi Dijkstra và Bellman-Ford -->
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="dijkstraTab">Thuật toán Dijkstra</button>
+        <button type="button" class="tab-btn" data-tab="bellmanTab">Thuật toán Bellman-Ford</button>
+      </div>
+
+      <!-- TAB DIJKSTRA -->
+      <div class="tab-content active" id="dijkstraTab">
+        <div class="algo-rule-box">
+          <strong>Cấu trúc bảng Dijkstra chuẩn:</strong>
+          <ul>
+            <li>Hàng 1 (Khởi tạo): Đỉnh bắt đầu ghi <code>0*</code>, các đỉnh còn lại ghi <code>(∞,-)</code>.</li>
+            <li>Mỗi bước tiếp theo: Cột nào đã có dấu <code>*</code> ở bước trước thì ghi <code>-</code>. Các cột chưa
+              cố định cập nhật nhãn <code>(d,p)</code>; nhãn có <code>d</code> nhỏ nhất được đánh dấu <code>*</code> ở
+              cuối, ví dụ <code>(1,u0)*</code>.</li>
+          </ul>
+        </div>
+
+        <div class="algo-actions">
+          <div class="left-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnDijkstraAddRow">+ Thêm hàng</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnDijkstraRemoveRow">- Xóa hàng cuối</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnDijkstraReset">Xóa bảng làm lại</button>
+            <button type="button" class="btn-chip" id="btnInsertInfDijkstra"
+              title="Chèn ký tự ∞ vào ô bảng đang nhập">Chèn ∞</button>
+          </div>
+          <div class="right-actions">
+            <button type="button" class="btn btn-success" id="btnGradeDijkstra">Chấm bài Dijkstra</button>
+            <button type="button" class="btn btn-primary" id="btnSolveDijkstra">Giải tự động (Đáp án)</button>
+          </div>
+        </div>
+
+        <div id="dijkstraFeedback" class="feedback-box hidden"></div>
+
+        <div class="table-wrapper">
+          <table class="algo-table" id="dijkstraTable"></table>
+        </div>
+
+        <div id="dijkstraStepsExplanation" class="explanation-box hidden"></div>
+      </div>
+
+      <!-- TAB BELLMAN-FORD -->
+      <div class="tab-content" id="bellmanTab">
+        <div class="algo-rule-box">
+          <strong>Cấu trúc bảng Bellman-Ford chuẩn:</strong>
+          <div class="formula-line">Công thức:
+            <code>L<sub>k</sub>(v) = min { L<sub>k-1</sub>(v), L<sub>k-1</sub>(u) + w(u,v) | u là đỉnh trước của v }</code>
+          </div>
+          <ul>
+            <li>Cột đầu tiên là bước lặp <code>k = 0, 1, 2, ...</code></li>
+            <li>Tại <code>k = 0</code>: Đỉnh bắt đầu ghi <code>0</code>, các đỉnh khác ghi <code>(∞,-)</code>.</li>
+            <li>Tại các bước <code>k ≥ 1</code>: Ghi trạng thái tốt nhất <code>(d,p)</code> của tất cả các đỉnh (đỉnh
+              nguồn giữ <code>0</code> nếu không bị giảm bởi chu trình âm). Dừng khi hàng <code>k</code> lặp lại y hệt
+              hàng <code>k-1</code> (hoặc hết <code>n-1</code> bước).</li>
+          </ul>
+        </div>
+
+        <div class="algo-actions">
+          <div class="left-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnBellmanAddRow">+ Thêm hàng k</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnBellmanRemoveRow">- Xóa hàng cuối</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnBellmanReset">Xóa bảng làm lại</button>
+            <button type="button" class="btn-chip" id="btnInsertInfBellman"
+              title="Chèn ký tự ∞ vào ô bảng đang nhập">Chèn ∞</button>
+          </div>
+          <div class="right-actions">
+            <button type="button" class="btn btn-success" id="btnGradeBellman">Chấm bài Bellman-Ford</button>
+            <button type="button" class="btn btn-primary" id="btnSolveBellman">Giải tự động (Đáp án)</button>
+          </div>
+        </div>
+
+        <div id="bellmanFeedback" class="feedback-box hidden"></div>
+
+        <div class="table-wrapper">
+          <table class="algo-table" id="bellmanTable"></table>
+        </div>
+
+        <div id="bellmanStepsExplanation" class="explanation-box hidden"></div>
+      </div>
+
+      <!-- BẢNG TỔNG HỢP ĐƯỜNG ĐI NGẮN NHẤT -->
+      <div id="summaryResultSection" class="summary-section hidden">
+        <h3>Tổng hợp đường đi ngắn nhất từ <span id="summaryStartName"></span></h3>
+        <div class="table-wrapper">
+          <table class="summary-table" id="summaryTable"></table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="container">
+      Công cụ hỗ trợ học tập Lý thuyết Đồ thị — Hỗ trợ nhập ma trận kề, vẽ đồ thị và chấm bài Dijkstra / Bellman-Ford.
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+
+</html>
